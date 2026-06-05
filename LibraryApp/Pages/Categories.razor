@@ -1,0 +1,251 @@
+@page "/categories"
+@inject CategoryService CategoryService
+
+<PageTitle>Категории — Библиотека</PageTitle>
+
+<div class="page-header">
+    <div class="page-header-left">
+        <h1 class="page-title">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+            Категории
+        </h1>
+        <span class="page-subtitle">Всего категорий: @_categories.Count</span>
+    </div>
+    <button class="btn-lib-primary" @onclick="OpenAddModal">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        Добавить категорию
+    </button>
+</div>
+
+@if (_loading)
+{
+    <div class="lib-loading"><div class="lib-spinner"></div><span>Загрузка категорий...</span></div>
+}
+else if (_error != null)
+{
+    <div class="lib-alert lib-alert-error">@_error</div>
+}
+else if (!_categories.Any())
+{
+    <div class="empty-state">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+        </svg>
+        <h3>Категории не найдены</h3>
+        <p>Создайте первую категорию для книг</p>
+        <button class="btn-lib-primary" @onclick="OpenAddModal">Добавить категорию</button>
+    </div>
+}
+else
+{
+    <div class="category-grid">
+        @foreach (var cat in _categories)
+        {
+            var bookCount = _bookCounts.TryGetValue(cat.Id, out var cnt) ? cnt : 0;
+            var catColor  = BookColors.ForId(cat.Id);
+            <div class="category-card">
+                <div class="category-card-icon" style="background:@catColor">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                    </svg>
+                </div>
+                <div class="category-card-body">
+                    <div class="category-card-header">
+                        <h3 class="category-name">@cat.Name</h3>
+                        <span class="badge-count">@bookCount книг</span>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(cat.Description))
+                    {
+                        <p class="category-desc">@cat.Description</p>
+                    }
+                    else
+                    {
+                        <p class="category-desc category-no-desc">Описание не добавлено</p>
+                    }
+                </div>
+                <div class="category-card-footer">
+                    <button class="btn-icon btn-edit" title="Редактировать" @onclick="() => OpenEditModal(cat)">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                        </svg>
+                    </button>
+                    <button class="btn-icon btn-delete" title="Удалить" @onclick="() => ConfirmDelete(cat)">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="3 6 5 6 21 6"/>
+                            <path d="M19 6l-1 14H6L5 6"/>
+                            <path d="M10 11v6M14 11v6"/>
+                            <path d="M9 6V4h6v2"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@if (_showModal)
+{
+    <div class="modal-overlay" @onclick="CloseModal">
+        <div class="modal-box modal-box-md" @onclick:stopPropagation="true">
+            <div class="modal-header-row">
+                <h3 class="modal-title">@(_editTarget == null ? "Новая категория" : "Редактировать категорию")</h3>
+                <button class="modal-close" @onclick="CloseModal">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+
+            @if (_modalError != null) { <div class="lib-alert lib-alert-error mb-4">@_modalError</div> }
+
+            <div class="form-row">
+                <div class="form-group form-group-lg">
+                    <label class="form-label">Название <span class="required">*</span></label>
+                    <input class="form-input" type="text" @bind="_formName" placeholder="Например: Роман, Наука, История..." />
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group form-group-lg">
+                    <label class="form-label">Описание</label>
+                    <textarea class="form-input form-textarea" @bind="_formDesc"
+                              placeholder="Краткое описание категории..." rows="3"></textarea>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button class="btn-lib-ghost" @onclick="CloseModal">Отмена</button>
+                <button class="btn-lib-primary" @onclick="SaveCategory" disabled="@_saving">
+                    @if (_saving) { <div class="btn-spinner"></div> <span>Сохранение...</span> }
+                    else { <span>@(_editTarget == null ? "Создать" : "Сохранить")</span> }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_deleteTarget != null)
+{
+    <div class="modal-overlay" @onclick="CancelDelete">
+        <div class="modal-box" @onclick:stopPropagation="true">
+            <div class="modal-icon modal-icon-danger">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+                </svg>
+            </div>
+            <h3 class="modal-title">Удалить категорию?</h3>
+            <p class="modal-text">Удалить «<strong>@_deleteTarget.Name</strong>»? Книги из этой категории останутся в системе.</p>
+            <div class="modal-actions">
+                <button class="btn-lib-ghost" @onclick="CancelDelete">Отмена</button>
+                <button class="btn-lib-danger" @onclick="DeleteCategory" disabled="@_deleting">
+                    @(_deleting ? "Удаление..." : "Удалить")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<LibraryCategoryDto>     _categories  = new();
+    private Dictionary<int, int>         _bookCounts  = new();
+    private bool _loading                             = true;
+    private string? _error;
+
+    private bool _showModal;
+    private LibraryCategoryDto? _editTarget;
+    private string _formName = string.Empty;
+    private string _formDesc = string.Empty;
+    private bool _saving;
+    private string? _modalError;
+
+    private LibraryCategoryDto? _deleteTarget;
+    private bool _deleting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var allTask       = CategoryService.GetAllAsync();
+            var withBooksTask = CategoryService.GetWithBooksAsync();
+            await Task.WhenAll(allTask, withBooksTask);
+
+            _categories = allTask.Result;
+            _bookCounts = withBooksTask.Result.ToDictionary(c => c.CategoryId, c => c.Books.Count);
+        }
+        catch (Exception ex) { _error = "Ошибка загрузки: " + ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private void OpenAddModal()
+    {
+        _editTarget = null;
+        _formName   = string.Empty;
+        _formDesc   = string.Empty;
+        _modalError = null;
+        _showModal  = true;
+    }
+
+    private void OpenEditModal(LibraryCategoryDto cat)
+    {
+        _editTarget = cat;
+        _formName   = cat.Name;
+        _formDesc   = cat.Description ?? string.Empty;
+        _modalError = null;
+        _showModal  = true;
+    }
+
+    private void CloseModal() => _showModal = false;
+
+    private async Task SaveCategory()
+    {
+        if (string.IsNullOrWhiteSpace(_formName)) { _modalError = "Введите название категории."; return; }
+        _saving     = true;
+        _modalError = null;
+        var dto = new CreateLibraryCategoryDto(_formName.Trim(),
+            string.IsNullOrWhiteSpace(_formDesc) ? null : _formDesc.Trim());
+        try
+        {
+            if (_editTarget == null)
+            {
+                var created = await CategoryService.CreateAsync(dto);
+                if (created != null)
+                {
+                    _categories.Add(created);
+                    _bookCounts[created.Id] = 0;
+                }
+            }
+            else
+            {
+                await CategoryService.UpdateAsync(_editTarget.Id, dto);
+                var idx = _categories.IndexOf(_editTarget);
+                if (idx >= 0)
+                    _categories[idx] = _editTarget with { Name = dto.Name, Description = dto.Description };
+            }
+            _showModal = false;
+        }
+        catch (Exception ex) { _modalError = "Ошибка: " + ex.Message; }
+        finally { _saving = false; }
+    }
+
+    private void ConfirmDelete(LibraryCategoryDto cat) => _deleteTarget = cat;
+    private void CancelDelete()                        => _deleteTarget = null;
+
+    private async Task DeleteCategory()
+    {
+        if (_deleteTarget == null) return;
+        _deleting = true;
+        try
+        {
+            await CategoryService.DeleteAsync(_deleteTarget.Id);
+            _categories.Remove(_deleteTarget);
+            _bookCounts.Remove(_deleteTarget.Id);
+            _deleteTarget = null;
+        }
+        catch (Exception ex) { _error = "Ошибка удаления: " + ex.Message; }
+        finally { _deleting = false; }
+    }
+}

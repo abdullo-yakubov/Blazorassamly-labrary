@@ -1,0 +1,239 @@
+@page "/"
+@inject DashboardService DashSvc
+@inject NavigationManager Nav
+
+<PageTitle>Дашборд — Библиотека</PageTitle>
+
+<div class="page-header">
+    <div class="page-header-left">
+        <h1 class="page-title">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7" rx="1"/>
+                <rect x="14" y="3" width="7" height="7" rx="1"/>
+                <rect x="14" y="14" width="7" height="7" rx="1"/>
+                <rect x="3" y="14" width="7" height="7" rx="1"/>
+            </svg>
+            Дашборд
+        </h1>
+        <span class="page-subtitle">Общая статистика системы</span>
+    </div>
+</div>
+
+@if (_loading)
+{
+    <div class="lib-loading">
+        <div class="lib-spinner"></div>
+        <span>Загрузка данных...</span>
+    </div>
+}
+else if (_error != null)
+{
+    <div class="lib-alert lib-alert-error">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="12" y1="8" x2="12" y2="12"/>
+            <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        @_error
+    </div>
+}
+else
+{
+    <div class="home-stats">
+        <div class="stat-card">
+            <div class="stat-icon stat-icon-blue">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                </svg>
+            </div>
+            <div class="stat-info">
+                <span class="stat-value">@(_stats?.TotalBooks ?? 0)</span>
+                <span class="stat-label">Всего книг</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon stat-icon-green">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                </svg>
+            </div>
+            <div class="stat-info">
+                <span class="stat-value">@(_stats?.TotalMembers ?? 0)</span>
+                <span class="stat-label">Читателей</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon stat-icon-amber">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="17 1 21 5 17 9"/>
+                    <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+                    <polyline points="7 23 3 19 7 15"/>
+                    <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+                </svg>
+            </div>
+            <div class="stat-info">
+                <span class="stat-value">@(_stats?.ActiveBorrows ?? 0)</span>
+                <span class="stat-label">Активных выдач</span>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon stat-icon-purple">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="1" x2="12" y2="23"/>
+                    <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                </svg>
+            </div>
+            <div class="stat-info">
+                <span class="stat-value">@((_stats?.TotalRevenue ?? 0).ToString("N0"))₽</span>
+                <span class="stat-label">Стоимость фонда</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="dash-grid">
+        <div class="dash-section">
+            <h2 class="section-title">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                </svg>
+                Топ востребованных книг
+            </h2>
+            @if (!_topBooks.Any())
+            {
+                <div class="dash-empty">Данных пока нет</div>
+            }
+            else
+            {
+                <div class="bar-chart">
+                    @{var max = _topBooks.Max(b => b.TotalBorrows);}
+                    @foreach (var book in _topBooks.Take(8))
+                    {
+                        var pct = max > 0 ? (double)book.TotalBorrows / max * 100 : 0;
+                        <div class="bar-chart-row">
+                            <div class="bar-chart-label" title="@book.BookTitle">@book.BookTitle</div>
+                            <div class="bar-chart-track">
+                                <div class="bar-chart-fill" style="width:@pct.ToString("F0")%"></div>
+                            </div>
+                            <div class="bar-chart-count">@book.TotalBorrows</div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="dash-section">
+            <h2 class="section-title">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="10"/>
+                    <polyline points="12 6 12 12 16 14"/>
+                </svg>
+                Активные выдачи
+            </h2>
+            @if (!_activeBorrows.Any())
+            {
+                <div class="dash-empty">Нет активных выдач</div>
+            }
+            else
+            {
+                <div class="borrow-list">
+                    @foreach (var b in _activeBorrows.Take(8))
+                    {
+                        var days = (int)(DateTime.UtcNow - b.BorrowDate).TotalDays;
+                        <div class="borrow-list-item">
+                            <div class="borrow-list-cover" style="background:@BookColors.ForId(b.Id)">
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                                </svg>
+                            </div>
+                            <div class="borrow-list-info">
+                                <span class="borrow-list-title">@b.BookTitle</span>
+                                <span class="borrow-list-member">@b.MemberName</span>
+                            </div>
+                            <div class="borrow-list-days @(days > 14 ? "overdue" : "")">
+                                @days дн.
+                            </div>
+                        </div>
+                    }
+                    @if (_activeBorrows.Count > 8)
+                    {
+                        <div class="dash-more">
+                            <a href="/borrows">Ещё @(_activeBorrows.Count - 8) выдач →</a>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    @if (_monthly.Any())
+    {
+        <div class="dash-section dash-section-wide">
+            <h2 class="section-title">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                    <line x1="16" y1="2" x2="16" y2="6"/>
+                    <line x1="8" y1="2" x2="8" y2="6"/>
+                    <line x1="3" y1="10" x2="21" y2="10"/>
+                </svg>
+                Выдачи по месяцам
+            </h2>
+            <div class="monthly-chart">
+                @{var mmax = _monthly.Max(m => m.Count);}
+                @foreach (var m in _monthly)
+                {
+                    var h = mmax > 0 ? (double)m.Count / mmax * 100 : 0;
+                    <div class="monthly-col">
+                        <div class="monthly-bar-wrap">
+                            <div class="monthly-bar" style="height:@h.ToString("F0")%" title="@m.Count выдач">
+                                <span class="monthly-val">@m.Count</span>
+                            </div>
+                        </div>
+                        <div class="monthly-label">@m.Month</div>
+                    </div>
+                }
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private DashboardStats? _stats;
+    private List<ActiveBorrowDto> _activeBorrows = new();
+    private List<TopBorrowedBookDto> _topBooks = new();
+    private List<MonthlyBorrowDto> _monthly = new();
+    private bool _loading = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var tasks = new Task[]
+            {
+                LoadStats(),
+                LoadActive(),
+                LoadTop(),
+                LoadMonthly()
+            };
+            await Task.WhenAll(tasks);
+        }
+        catch (Exception ex)
+        {
+            _error = "Ошибка загрузки: " + ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task LoadStats()    => _stats         = await DashSvc.GetStatsAsync();
+    private async Task LoadActive()   => _activeBorrows = await DashSvc.GetActiveBorrowsAsync();
+    private async Task LoadTop()      => _topBooks      = await DashSvc.GetTopBorrowedAsync();
+    private async Task LoadMonthly()  => _monthly       = await DashSvc.GetMonthlyReportAsync();
+}

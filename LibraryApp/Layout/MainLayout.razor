@@ -1,0 +1,74 @@
+@inherits LayoutComponentBase
+@inject AuthService Auth
+@inject NavigationManager Nav
+
+@if (_ready && Auth.IsAuthenticated)
+{
+    <div class="lib-shell">
+        <aside class="lib-sidebar">
+            <NavMenu />
+        </aside>
+
+        <div class="lib-main">
+            <header class="lib-topbar">
+                <div class="lib-topbar-inner">
+                    <span class="lib-topbar-title">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                        </svg>
+                        Книжная Библиотека
+                    </span>
+                    <div class="topbar-right">
+                        <div class="topbar-user">
+                            <div class="topbar-user-avatar">
+                                @(Auth.Username?.Length > 0 ? Auth.Username[0].ToString().ToUpper() : "?")
+                            </div>
+                            <div class="topbar-user-info">
+                                <span class="topbar-user-name">@Auth.Username</span>
+                                <span class="topbar-user-role">@Auth.Role</span>
+                            </div>
+                        </div>
+                        <span class="lib-topbar-date">@DateTime.Now.ToString("dd MMMM yyyy", new System.Globalization.CultureInfo("ru-RU"))</span>
+                    </div>
+                </div>
+            </header>
+
+            <main class="lib-content">
+                <article>
+                    @Body
+                </article>
+            </main>
+
+            <footer class="lib-footer">
+                <span>© 2026 Книжная Библиотека — Система управления фондом</span>
+            </footer>
+        </div>
+    </div>
+}
+else if (!_ready)
+{
+    <div class="app-boot">
+        <div class="app-boot-inner">
+            <div class="app-boot-logo">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                </svg>
+            </div>
+            <div class="lib-spinner"></div>
+        </div>
+    </div>
+}
+
+@code {
+    private bool _ready;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.InitAsync();
+        _ready = true;
+        if (!Auth.IsAuthenticated)
+            Nav.NavigateTo("/login", replace: true);
+    }
+}

@@ -1,0 +1,195 @@
+@page "/books/{Id:int}"
+@inject BookService BookService
+@inject NavigationManager Nav
+
+<PageTitle>@(_book?.Title ?? "Книга") — Библиотека</PageTitle>
+
+@if (_loading)
+{
+    <div class="lib-loading">
+        <div class="lib-spinner"></div>
+        <span>Загрузка книги...</span>
+    </div>
+}
+else if (_error != null)
+{
+    <div class="lib-alert lib-alert-error">@_error</div>
+    <a href="/books" class="btn-lib-ghost mt-3">← Назад к списку</a>
+}
+else if (_book != null)
+{
+    <div class="breadcrumb-nav">
+        <a href="/">Главная</a>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="9 18 15 12 9 6"/>
+        </svg>
+        <a href="/books">Книги</a>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="9 18 15 12 9 6"/>
+        </svg>
+        <span>@_book.Title</span>
+    </div>
+
+    <div class="book-detail">
+        <div class="book-detail-cover-col">
+            <div class="book-detail-cover" style="background:@BookColors.ForId(Id)">
+                <div class="book-detail-cover-spine"></div>
+                <div class="book-detail-cover-content">
+                    <span class="book-detail-cover-title">@_book.Title</span>
+                </div>
+            </div>
+            <div class="book-detail-cover-actions">
+                <button class="btn-lib-primary" @onclick="GoToEdit">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                    </svg>
+                    Редактировать
+                </button>
+                <button class="btn-lib-danger" @onclick="ShowDeleteModal">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6l-1 14H6L5 6"/>
+                    </svg>
+                    Удалить
+                </button>
+            </div>
+        </div>
+
+        <div class="book-detail-info">
+            <h1 class="book-detail-title">@_book.Title</h1>
+
+            <div class="book-detail-grid">
+                <div class="detail-field">
+                    <span class="detail-label">Категория</span>
+                    <span class="detail-value"><span class="book-badge">@_book.Category</span></span>
+                </div>
+                <div class="detail-field">
+                    <span class="detail-label">Год издания</span>
+                    <span class="detail-value">@(_dto?.PublishedYear)</span>
+                </div>
+                <div class="detail-field">
+                    <span class="detail-label">Цена</span>
+                    <span class="detail-value">@(_dto?.Price.ToString("N2")) ₽</span>
+                </div>
+                <div class="detail-field">
+                    <span class="detail-label">Выдач всего</span>
+                    <span class="detail-value">@(_book.Borrows.Count)</span>
+                </div>
+            </div>
+
+            @if (_book.Borrows.Any())
+            {
+                <div class="book-detail-desc">
+                    <h3>История выдач</h3>
+                    <div class="borrow-table-wrap">
+                        <table class="borrow-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Дата выдачи</th>
+                                    <th>Дата возврата</th>
+                                    <th>Статус</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var borrow in _book.Borrows.OrderByDescending(b => b.BorrowDate))
+                                {
+                                    <tr>
+                                        <td class="detail-mono">@borrow.Id</td>
+                                        <td>@borrow.BorrowDate.ToString("dd.MM.yyyy")</td>
+                                        <td>@(borrow.ReturnDate?.ToString("dd.MM.yyyy") ?? "—")</td>
+                                        <td>
+                                            @if (borrow.ReturnDate.HasValue)
+                                            {
+                                                <span class="book-status status-available">Возвращена</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="book-status status-unavailable">На руках</span>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@if (_showDeleteModal && _book != null)
+{
+    <div class="modal-overlay" @onclick="HideDeleteModal">
+        <div class="modal-box" @onclick:stopPropagation="true">
+            <div class="modal-icon modal-icon-danger">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="3 6 5 6 21 6"/>
+                    <path d="M19 6l-1 14H6L5 6"/>
+                </svg>
+            </div>
+            <h3 class="modal-title">Удалить книгу?</h3>
+            <p class="modal-text">Вы уверены, что хотите удалить «<strong>@_book.Title</strong>»?</p>
+            <div class="modal-actions">
+                <button class="btn-lib-ghost" @onclick="HideDeleteModal">Отмена</button>
+                <button class="btn-lib-danger" @onclick="DeleteBook" disabled="@_deleting">
+                    @(_deleting ? "Удаление..." : "Удалить")
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private BookDetailsDto? _book;
+    private BookDto? _dto;
+    private bool _loading = true;
+    private string? _error;
+    private bool _showDeleteModal;
+    private bool _deleting;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var detailsTask = BookService.GetDetailsAsync(Id);
+            var dtoTask     = BookService.GetByIdAsync(Id);
+            await Task.WhenAll(detailsTask, dtoTask);
+            _book = detailsTask.Result;
+            _dto  = dtoTask.Result;
+            if (_book == null) _error = "Книга не найдена.";
+        }
+        catch (Exception ex)
+        {
+            _error = "Ошибка загрузки: " + ex.Message;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void GoToEdit()         => Nav.NavigateTo("/books/edit/" + Id);
+    private void ShowDeleteModal()  => _showDeleteModal = true;
+    private void HideDeleteModal()  => _showDeleteModal = false;
+
+    private async Task DeleteBook()
+    {
+        _deleting = true;
+        try
+        {
+            await BookService.DeleteAsync(Id);
+            Nav.NavigateTo("/books");
+        }
+        catch (Exception ex)
+        {
+            _error = "Ошибка удаления: " + ex.Message;
+            _showDeleteModal = false;
+            _deleting = false;
+        }
+    }
+}

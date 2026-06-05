@@ -1,0 +1,310 @@
+@page "/borrows"
+@inject BorrowService BorrowService
+@inject BookService BookService
+@inject MemberService MemberService
+
+<PageTitle>Выдача книг — Библиотека</PageTitle>
+
+<div class="page-header">
+    <div class="page-header-left">
+        <h1 class="page-title">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="17 1 21 5 17 9"/>
+                <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+                <polyline points="7 23 3 19 7 15"/>
+                <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+            </svg>
+            Выдача книг
+        </h1>
+        <span class="page-subtitle">Активных выдач: @_active.Count</span>
+    </div>
+    <button class="btn-lib-primary" @onclick="OpenNewBorrow">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        Выдать книгу
+    </button>
+</div>
+
+<div class="tab-bar">
+    <button class="tab-btn @(_tab == "active" ? "active" : "")" @onclick='() => _tab = "active"'>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+        </svg>
+        Активные
+        @if (_active.Any()) { <span class="tab-count">@_active.Count</span> }
+    </button>
+    <button class="tab-btn @(_tab == "all" ? "active" : "")" @onclick='() => _tab = "all"'>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="8" y1="6" x2="21" y2="6"/>
+            <line x1="8" y1="12" x2="21" y2="12"/>
+            <line x1="8" y1="18" x2="21" y2="18"/>
+            <line x1="3" y1="6" x2="3.01" y2="6"/>
+            <line x1="3" y1="12" x2="3.01" y2="12"/>
+            <line x1="3" y1="18" x2="3.01" y2="18"/>
+        </svg>
+        Все выдачи
+    </button>
+</div>
+
+@if (_loading)
+{
+    <div class="lib-loading"><div class="lib-spinner"></div><span>Загрузка...</span></div>
+}
+else if (_error != null)
+{
+    <div class="lib-alert lib-alert-error">@_error</div>
+}
+else if (_tab == "active")
+{
+    @if (!_active.Any())
+    {
+        <div class="empty-state">
+            <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+                <polyline points="17 1 21 5 17 9"/>
+                <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+                <polyline points="7 23 3 19 7 15"/>
+                <path d="M21 13v2a4 4 0 0 1-4 4H3"/>
+            </svg>
+            <h3>Нет активных выдач</h3>
+            <p>Все книги в наличии</p>
+            <button class="btn-lib-primary" @onclick="OpenNewBorrow">Выдать книгу</button>
+        </div>
+    }
+    else
+    {
+        <div class="borrow-table-wrap">
+            <table class="borrow-table">
+                <thead>
+                    <tr>
+                        <th>Книга</th>
+                        <th>Читатель</th>
+                        <th>Дата выдачи</th>
+                        <th>Дней на руках</th>
+                        <th>Действие</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in _active.OrderBy(x => x.BorrowDate))
+                    {
+                        var days = (int)(DateTime.UtcNow - b.BorrowDate).TotalDays;
+                        var isOverdue = days > 14;
+                        <tr class="@(isOverdue ? "row-overdue" : "")">
+                            <td>
+                                <div class="borrow-book-cell">
+                                    <div class="borrow-book-dot" style="background:@BookColors.ForId(b.Id)"></div>
+                                    <span>@b.BookTitle</span>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="borrow-member-cell">
+                                    <div class="member-avatar-sm" style="background:@MemberColors.ForName(b.MemberName)">
+                                        @(b.MemberName.Length > 0 ? b.MemberName[0].ToString().ToUpper() : "?")
+                                    </div>
+                                    @b.MemberName
+                                </div>
+                            </td>
+                            <td>@b.BorrowDate.ToString("dd.MM.yyyy")</td>
+                            <td>
+                                <span class="days-badge @(isOverdue ? "days-overdue" : "days-ok")">
+                                    @days дн. @(isOverdue ? "⚠" : "")
+                                </span>
+                            </td>
+                            <td>
+                                <button class="btn-lib-primary btn-sm" @onclick="() => ReturnBook(b.Id)"
+                                        disabled="@_returningId.Contains(b.Id)">
+                                    @if (_returningId.Contains(b.Id))
+                                    { <div class="btn-spinner"></div> }
+                                    else
+                                    {
+                                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                            <polyline points="20 6 9 17 4 12"/>
+                                        </svg>
+                                    }
+                                    Вернуть
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+else
+{
+    @if (!_all.Any())
+    {
+        <div class="empty-state">
+            <h3>Нет данных о выдачах</h3>
+        </div>
+    }
+    else
+    {
+        <div class="borrow-table-wrap">
+            <table class="borrow-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Книга (ID)</th>
+                        <th>Читатель (ID)</th>
+                        <th>Дата выдачи</th>
+                        <th>Дата возврата</th>
+                        <th>Статус</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var b in _all.OrderByDescending(x => x.BorrowDate))
+                    {
+                        <tr>
+                            <td class="detail-mono">@b.Id</td>
+                            <td>Книга #@b.BookId</td>
+                            <td>Читатель #@b.MemberId</td>
+                            <td>@b.BorrowDate.ToString("dd.MM.yyyy")</td>
+                            <td>@(b.ReturnDate?.ToString("dd.MM.yyyy") ?? "—")</td>
+                            <td>
+                                @if (b.ReturnDate.HasValue)
+                                { <span class="book-status status-available">Возвращена</span> }
+                                else
+                                { <span class="book-status status-unavailable">На руках</span> }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+}
+
+@if (_showModal)
+{
+    <div class="modal-overlay" @onclick="CloseModal">
+        <div class="modal-box modal-box-md" @onclick:stopPropagation="true">
+            <div class="modal-header-row">
+                <h3 class="modal-title">Выдать книгу</h3>
+                <button class="modal-close" @onclick="CloseModal">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+
+            @if (_modalError != null) { <div class="lib-alert lib-alert-error mb-4">@_modalError</div> }
+
+            <div class="form-row">
+                <div class="form-group form-group-lg">
+                    <label class="form-label">Книга <span class="required">*</span></label>
+                    <select class="form-input" @bind="_newBookId">
+                        <option value="0">— Выберите книгу —</option>
+                        @foreach (var b in _books)
+                        {
+                            <option value="@b.Id">@b.Title (@b.Author)</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group form-group-lg">
+                    <label class="form-label">Читатель <span class="required">*</span></label>
+                    <select class="form-input" @bind="_newMemberId">
+                        <option value="0">— Выберите читателя —</option>
+                        @foreach (var m in _members)
+                        {
+                            <option value="@m.Id">@m.FullName</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button class="btn-lib-ghost" @onclick="CloseModal">Отмена</button>
+                <button class="btn-lib-primary" @onclick="CreateBorrow" disabled="@_creating">
+                    @if (_creating) { <div class="btn-spinner"></div> <span>Выдача...</span> }
+                    else
+                    {
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polyline points="17 1 21 5 17 9"/>
+                            <path d="M3 11V9a4 4 0 0 1 4-4h14"/>
+                        </svg>
+                        <span>Выдать книгу</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<ActiveBorrowDto> _active  = new();
+    private List<BorrowDto>       _all     = new();
+    private List<BookDto>         _books   = new();
+    private List<MemberDto>       _members = new();
+
+    private string _tab    = "active";
+    private bool _loading  = true;
+    private string? _error;
+
+    private bool _showModal;
+    private int _newBookId   = 0;
+    private int _newMemberId = 0;
+    private bool _creating;
+    private string? _modalError;
+
+    private HashSet<int> _returningId = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            await Task.WhenAll(LoadActive(), LoadAll(), LoadBooks(), LoadMembers());
+        }
+        catch (Exception ex) { _error = "Ошибка загрузки: " + ex.Message; }
+        finally { _loading = false; }
+    }
+
+    private async Task LoadActive()  => _active  = await BorrowService.GetActiveAsync();
+    private async Task LoadAll()     => _all     = await BorrowService.GetAllAsync();
+    private async Task LoadBooks()   => _books   = (await BookService.GetPagedAsync(pageSize: 200)).Items;
+    private async Task LoadMembers() => _members = await MemberService.GetAllAsync();
+
+    private void OpenNewBorrow()
+    {
+        _newBookId   = 0;
+        _newMemberId = 0;
+        _modalError  = null;
+        _showModal   = true;
+    }
+
+    private void CloseModal() => _showModal = false;
+
+    private async Task CreateBorrow()
+    {
+        if (_newBookId == 0)   { _modalError = "Выберите книгу."; return; }
+        if (_newMemberId == 0) { _modalError = "Выберите читателя."; return; }
+        _creating   = true;
+        _modalError = null;
+        try
+        {
+            await BorrowService.CreateAsync(new CreateBorrowDto(_newBookId, _newMemberId));
+            _showModal = false;
+            await LoadActive();
+            await LoadAll();
+        }
+        catch (Exception ex) { _modalError = "Ошибка: " + ex.Message; }
+        finally { _creating = false; }
+    }
+
+    private async Task ReturnBook(int id)
+    {
+        _returningId.Add(id);
+        try
+        {
+            await BorrowService.ReturnBookAsync(id);
+            await LoadActive();
+            await LoadAll();
+        }
+        catch (Exception ex) { _error = "Ошибка возврата: " + ex.Message; }
+        finally { _returningId.Remove(id); }
+    }
+}

@@ -1,0 +1,253 @@
+@page "/login"
+@layout LoginLayout
+@using System.Net.Http.Json
+@inject AuthService Auth
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+<PageTitle>Вход — Книжная Библиотека</PageTitle>
+
+<div class="login-bg">
+    <div class="login-decor">
+        <div class="login-books">
+            @foreach (var c in new[] {"#8B4513","#1B4F8A","#2C5F2E","#6B2D5E","#8B6914","#3D3D3D","#8B0000","#2E4057"})
+            {
+                <div class="login-book-spine" style="background:@c"></div>
+            }
+        </div>
+        <div class="login-shelf"></div>
+        <div class="login-quote">
+            <p>"Читать — это мечтать<br/>чужими руками"</p>
+            <span>— Фернандо Пессоа</span>
+        </div>
+    </div>
+
+    <div class="login-panel">
+        <div class="login-card">
+            <div class="login-header">
+                <div class="login-logo-icon">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="login-title">Книжная Библиотека</h1>
+                    <p class="login-subtitle">Система управления книжным фондом</p>
+                </div>
+            </div>
+
+            <div class="login-tabs">
+                <button class="login-tab @(_mode == "login" ? "active" : "")"
+                        @onclick='() => SwitchMode("login")'>
+                    Войти
+                </button>
+                <button class="login-tab @(_mode == "register" ? "active" : "")"
+                        @onclick='() => SwitchMode("register")'>
+                    Регистрация
+                </button>
+                <div class="login-tab-indicator @(_mode)"></div>
+            </div>
+
+            @if (_error != null)
+            {
+                <div class="lib-alert lib-alert-error login-alert">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"/>
+                        <line x1="12" y1="8" x2="12" y2="12"/>
+                        <line x1="12" y1="16" x2="12.01" y2="16"/>
+                    </svg>
+                    @_error
+                </div>
+            }
+
+            @if (_mode == "login")
+            {
+                <form class="login-form" @onsubmit="HandleLogin" @onsubmit:preventDefault="true">
+                    <div class="login-field">
+                        <label class="login-label">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                <circle cx="12" cy="7" r="4"/>
+                            </svg>
+                            Имя пользователя
+                        </label>
+                        <input class="login-input" type="text" @bind="_username"
+                               placeholder="Введите имя пользователя" autocomplete="username" />
+                    </div>
+                    <div class="login-field">
+                        <label class="login-label">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                            </svg>
+                            Пароль
+                        </label>
+                        <input class="login-input" type="password" @bind="_password"
+                               placeholder="Введите пароль" autocomplete="current-password" />
+                    </div>
+                    <button type="submit" class="login-btn" disabled="@_loading">
+                        @if (_loading)
+                        {
+                            <div class="btn-spinner"></div>
+                            <span>Выполняется вход...</span>
+                        }
+                        else
+                        {
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
+                                <polyline points="10 17 15 12 10 7"/>
+                                <line x1="15" y1="12" x2="3" y2="12"/>
+                            </svg>
+                            <span>Войти в систему</span>
+                        }
+                    </button>
+                </form>
+            }
+            else
+            {
+                <form class="login-form" @onsubmit="HandleRegister" @onsubmit:preventDefault="true">
+                    <div class="login-field">
+                        <label class="login-label">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                                <circle cx="12" cy="7" r="4"/>
+                            </svg>
+                            Имя пользователя
+                        </label>
+                        <input class="login-input" type="text" @bind="_username"
+                               placeholder="Придумайте имя пользователя" autocomplete="username" />
+                    </div>
+                    <div class="login-field">
+                        <label class="login-label">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                            </svg>
+                            Пароль <small class="login-hint">(минимум 6 символов)</small>
+                        </label>
+                        <input class="login-input" type="password" @bind="_password"
+                               placeholder="Придумайте пароль" autocomplete="new-password" />
+                    </div>
+                    <button type="submit" class="login-btn" disabled="@_loading">
+                        @if (_loading)
+                        {
+                            <div class="btn-spinner"></div>
+                            <span>Создание аккаунта...</span>
+                        }
+                        else
+                        {
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                                <circle cx="8.5" cy="7" r="4"/>
+                                <line x1="20" y1="8" x2="20" y2="14"/>
+                                <line x1="23" y1="11" x2="17" y2="11"/>
+                            </svg>
+                            <span>Создать аккаунт</span>
+                        }
+                    </button>
+                </form>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private string _mode = "login";
+    private string _username = string.Empty;
+    private string _password = string.Empty;
+    private bool _loading;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Auth.InitAsync();
+        if (Auth.IsAuthenticated)
+            Nav.NavigateTo("/", replace: true);
+    }
+
+    private void SwitchMode(string mode)
+    {
+        _mode = mode;
+        _error = null;
+        _username = string.Empty;
+        _password = string.Empty;
+    }
+
+    private async Task HandleLogin()
+    {
+        if (string.IsNullOrWhiteSpace(_username) || string.IsNullOrWhiteSpace(_password))
+        {
+            _error = "Введите имя пользователя и пароль.";
+            return;
+        }
+        _loading = true;
+        _error = null;
+        try
+        {
+            var resp = await Http.PostAsJsonAsync("api/auth/login",
+                new LoginRequest(_username.Trim(), _password));
+
+            if (!resp.IsSuccessStatusCode)
+            {
+                _error = "Неверное имя пользователя или пароль.";
+                return;
+            }
+            var token = await resp.Content.ReadFromJsonAsync<TokenResponse>();
+            if (token != null)
+            {
+                await Auth.SetSessionAsync(token.Token, token.Username, token.Role);
+                Nav.NavigateTo("/", replace: true);
+            }
+        }
+        catch
+        {
+            _error = "Не удалось подключиться к серверу. Убедитесь, что API запущен (localhost:5064).";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task HandleRegister()
+    {
+        if (string.IsNullOrWhiteSpace(_username) || string.IsNullOrWhiteSpace(_password))
+        {
+            _error = "Заполните все поля.";
+            return;
+        }
+        if (_password.Length < 6)
+        {
+            _error = "Пароль должен содержать минимум 6 символов.";
+            return;
+        }
+        _loading = true;
+        _error = null;
+        try
+        {
+            var resp = await Http.PostAsJsonAsync("api/auth/register",
+                new RegisterRequest(_username.Trim(), _password, "User"));
+
+            if (!resp.IsSuccessStatusCode)
+            {
+                _error = "Ошибка регистрации. Возможно, пользователь с таким именем уже существует.";
+                return;
+            }
+            var token = await resp.Content.ReadFromJsonAsync<TokenResponse>();
+            if (token != null)
+            {
+                await Auth.SetSessionAsync(token.Token, token.Username, token.Role);
+                Nav.NavigateTo("/", replace: true);
+            }
+        }
+        catch
+        {
+            _error = "Не удалось подключиться к серверу.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}
