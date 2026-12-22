@@ -23,7 +23,7 @@
     </div>
 
     <div class="login-panel">
-        <div class="login-card">
+        <div class="login-card animate-in">
             <div class="login-header">
                 <div class="login-logo-icon">
                     <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
@@ -63,7 +63,7 @@
 
             @if (_mode == "login")
             {
-                <form class="login-form" @onsubmit="HandleLogin" @onsubmit:preventDefault="true">
+                <form class="login-form" @onsubmit="HandleLogin" @onsubmit:preventDefault="true" @onkeydown="OnLoginKeyDown">
                     <div class="login-field">
                         <label class="login-label">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -106,7 +106,7 @@
             }
             else
             {
-                <form class="login-form" @onsubmit="HandleRegister" @onsubmit:preventDefault="true">
+                <form class="login-form" @onsubmit="HandleRegister" @onsubmit:preventDefault="true" @onkeydown="OnRegisterKeyDown">
                     <div class="login-field">
                         <label class="login-label">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -164,6 +164,16 @@
         await Auth.InitAsync();
         if (Auth.IsAuthenticated)
             Nav.NavigateTo("/", replace: true);
+    }
+
+    private async Task OnLoginKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await HandleLogin();
+    }
+
+    private async Task OnRegisterKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await HandleRegister();
     }
 
     private void SwitchMode(string mode)

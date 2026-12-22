@@ -43,7 +43,7 @@ else if (!_categories.Any())
 }
 else
 {
-    <div class="category-grid">
+    <div class="category-grid animate-in">
         @foreach (var cat in _categories)
         {
             var bookCount = _bookCounts.TryGetValue(cat.Id, out var cnt) ? cnt : 0;

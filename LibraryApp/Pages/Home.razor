@@ -26,20 +26,9 @@
         <span>Загрузка данных...</span>
     </div>
 }
-else if (_error != null)
-{
-    <div class="lib-alert lib-alert-error">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="12" y1="8" x2="12" y2="12"/>
-            <line x1="12" y1="16" x2="12.01" y2="16"/>
-        </svg>
-        @_error
-    </div>
-}
 else
 {
-    <div class="home-stats">
+    <div class="home-stats animate-in">
         <div class="stat-card">
             <div class="stat-icon stat-icon-blue">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -94,7 +83,7 @@ else
         </div>
     </div>
 
-    <div class="dash-grid">
+    <div class="dash-grid animate-in">
         <div class="dash-section">
             <h2 class="section-title">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -207,33 +196,39 @@ else
     private List<TopBorrowedBookDto> _topBooks = new();
     private List<MonthlyBorrowDto> _monthly = new();
     private bool _loading = true;
-    private string? _error;
 
     protected override async Task OnInitializedAsync()
     {
-        try
-        {
-            var tasks = new Task[]
-            {
-                LoadStats(),
-                LoadActive(),
-                LoadTop(),
-                LoadMonthly()
-            };
-            await Task.WhenAll(tasks);
-        }
-        catch (Exception ex)
-        {
-            _error = "Ошибка загрузки: " + ex.Message;
-        }
-        finally
-        {
-            _loading = false;
-        }
+        await Task.WhenAll(
+            LoadStats(),
+            LoadActive(),
+            LoadTop(),
+            LoadMonthly()
+        );
+        _loading = false;
     }
 
-    private async Task LoadStats()    => _stats         = await DashSvc.GetStatsAsync();
-    private async Task LoadActive()   => _activeBorrows = await DashSvc.GetActiveBorrowsAsync();
-    private async Task LoadTop()      => _topBooks      = await DashSvc.GetTopBorrowedAsync();
-    private async Task LoadMonthly()  => _monthly       = await DashSvc.GetMonthlyReportAsync();
+    private async Task LoadStats()
+    {
+        try { _stats = await DashSvc.GetStatsAsync(); }
+        catch { /* частичные данные: статистика недоступна */ }
+    }
+
+    private async Task LoadActive()
+    {
+        try { _activeBorrows = await DashSvc.GetActiveBorrowsAsync(); }
+        catch { /* частичные данные: активные выдачи недоступны */ }
+    }
+
+    private async Task LoadTop()
+    {
+        try { _topBooks = await DashSvc.GetTopBorrowedAsync(); }
+        catch { /* частичные данные: топ книг недоступен */ }
+    }
+
+    private async Task LoadMonthly()
+    {
+        try { _monthly = await DashSvc.GetMonthlyReportAsync(); }
+        catch { /* частичные данные: месячный отчёт недоступен */ }
+    }
 }

@@ -1,5 +1,6 @@
 @page "/members"
 @inject MemberService MemberService
+@using System.Text.RegularExpressions
 
 <PageTitle>Читатели — Библиотека</PageTitle>
 
@@ -66,7 +67,7 @@ else if (!_filtered.Any())
 }
 else
 {
-    <div class="member-grid">
+    <div class="member-grid animate-in">
         @foreach (var m in _filtered)
         {
             var initial = m.FullName.Length > 0 ? m.FullName[0].ToString().ToUpper() : "?";
@@ -239,10 +240,14 @@ else
 
     private void CloseModal() => _showModal = false;
 
+    private static readonly Regex EmailRegex =
+        new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
     private async Task SaveMember()
     {
         if (string.IsNullOrWhiteSpace(_formName))  { _modalError = "Введите имя."; return; }
         if (string.IsNullOrWhiteSpace(_formEmail)) { _modalError = "Введите email."; return; }
+        if (!EmailRegex.IsMatch(_formEmail.Trim())) { _modalError = "Некорректный email адрес."; return; }
 
         _saving     = true;
         _modalError = null;
